@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Mi Matriz</title>
+<meta name="description" content="Calculadora de matrices en un lienzo: suma, multiplica, saca determinantes, inversas, Gauss-Jordan, rango, sistemas y valores propios, con fracciones exactas y paso a paso.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mi Matriz">
+<meta property="og:title" content="Mi Matriz — calculadora de matrices en un lienzo">
+<meta property="og:description" content="Arrastra, conecta y calcula: determinantes, inversas, Gauss-Jordan y sistemas con fracciones exactas y paso a paso.">
+<meta property="og:locale" content="es_CO">
+<meta name="theme-color" content="#F5F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi Matriz">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="logo.svg?v=1.1.0" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png?v=1.1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Inter solo se usa como respaldo cuando el sistema no tiene SF Pro (Windows/Android). -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=1.1.0">
+</head>
+<body>
+
+<!-- Lienzo -->
+<main id="stage" aria-label="Lienzo de matrices">
+  <div id="world">
+    <svg id="wires" aria-hidden="true"><g id="wireG"></g><path id="dragWire" class="wire live" d=""/></svg>
+  </div>
+  <div id="emptyHint" hidden>
+    <div class="eh-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4H5v16h2M17 4h2v16h-2"/><path d="M10 9h.01M14 9h.01M10 15h.01M14 15h.01"/></svg></div>
+    <b>Tu lienzo está vacío</b>
+    <p>Haz doble clic en cualquier parte para crear una matriz, o empieza con un ejemplo.</p>
+    <div class="eh-actions"><button class="btn primary" id="ehNew" type="button">Nueva matriz</button><button class="btn" id="ehDemo" type="button">Ver ejemplo</button></div>
+  </div>
+</main>
+
+<!-- Marca -->
+<div class="bar brand" role="banner">
+  <img src="logo.svg?v=1.1.0" alt="" class="brand-logo"><span class="brand-name">Mi Matriz</span>
+</div>
+
+<!-- Barra superior derecha -->
+<div class="bar topright" role="toolbar" aria-label="Opciones">
+  <button class="ib" id="undoBtn" type="button" aria-label="Deshacer" data-tip="Deshacer|Ctrl + Z"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+  <button class="ib" id="redoBtn" type="button" aria-label="Rehacer" data-tip="Rehacer|Ctrl + Shift + Z"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  <span class="sep" aria-hidden="true"></span>
+  <div class="seg" id="fmtSeg" role="radiogroup" aria-label="Mostrar números como">
+    <button type="button" data-fmt="frac" role="radio" class="on" aria-checked="true">Fracción</button>
+    <button type="button" data-fmt="dec" role="radio" aria-checked="false">Decimal</button>
+  </div>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="ib" id="shareAppBtn" type="button" aria-label="Compartir Mi Matriz" data-tip="Compartir Mi Matriz|Envía el enlace de la app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a1 1 0 0 0-1-1h-1"/></svg></button>
+  <button class="ib" id="menuBtn" type="button" aria-label="Menú" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div>
+
+<!-- Dock inferior -->
+<div class="cmdprev" id="cmdPrev" aria-hidden="true"></div>
+<div class="bar dock" role="toolbar" aria-label="Crear">
+  <button class="tb" id="addMatrixBtn" type="button" data-tip="Nueva matriz|N · o doble clic en el lienzo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4H5v16h2M17 4h2v16h-2"/><path d="M12 9v6M9 12h6"/></svg><span>Matriz</span></button>
+  <button class="tb" id="opsBtn" type="button" aria-haspopup="true" aria-expanded="false" data-tip="Operaciones|Sobre la matriz seleccionada"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h5M7.5 4.5v5M14 7h5M5 16.5l4 4M9 16.5l-4 4M14 16h5M14 20h5"/></svg><span>Operación</span></button>
+  <span class="sep" aria-hidden="true"></span>
+  <label class="cmd">
+    <span class="cmd-fx" aria-hidden="true">f<i>x</i></span>
+    <input id="cmd" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Escribe una operación: A*B, det(A), inv(A)…" aria-label="Escribe una operación con tus matrices">
+    <kbd class="cmd-kbd">↵</kbd>
+  </label>
+</div>
+
+<!-- Zoom -->
+<div class="bar zoom" role="toolbar" aria-label="Zoom">
+  <button class="ib" id="zoomOut" type="button" aria-label="Alejar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+  <button class="zl" id="zoomLabel" type="button" aria-label="Volver al 100%">100%</button>
+  <button class="ib" id="zoomIn" type="button" aria-label="Acercar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="ib" id="fitBtn" type="button" aria-label="Ver todo" data-tip="Ver todo|1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
+</div>
+
+<!-- Menú principal -->
+<div class="pop" id="menuPop" aria-label="Menú">
+  <h4>Mi Matriz</h4>
+  <button class="item" id="mHelp" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.4"/><path d="M12 16.9v.1"/></svg><span>Cómo usar Mi Matriz</span><kbd>?</kbd></button>
+  <button class="item" id="mAbout" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg><span>Acerca de Mi Matriz</span></button>
+  <button class="item" id="mNews" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.5l-1.8-5L5 9.7l5.2-1.8z"/></svg><span>Novedades</span></button>
+  <button class="item" id="mShareApp" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a1 1 0 0 0-1-1h-1"/></svg><span>Compartir Mi Matriz</span></button>
+  <button class="item" id="mShareCanvas" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Compartir este lienzo<small>Un enlace que abre tus matrices</small></span></button>
+  <button class="item" id="mInstall" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M12 8v6M9.5 11.5 12 14l2.5-2.5"/></svg><span>Instalar como app</span></button>
+  <hr>
+  <h4>Lienzo</h4>
+  <button class="item" id="mDemo" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/><path d="M11 7.5h2.5a2 2 0 0 1 2 2V13"/></svg><span>Cargar ejemplo</span></button>
+  <button class="item danger" id="mClear" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg><span>Vaciar lienzo</span></button>
+  <hr>
+  <h4>Apariencia</h4>
+  <div class="item toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><label for="darkToggle">Modo oscuro</label><label class="switch"><input type="checkbox" id="darkToggle"><span class="slider"></span></label></div>
+  <div class="item static"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4H5v16h2M17 4h2v16h-2"/></svg><span id="lblBr">Corchetes</span>
+    <div class="seg mini" id="brSeg" role="radiogroup" aria-labelledby="lblBr"><button type="button" data-br="b" role="radio" class="on" aria-checked="true">[ ]</button><button type="button" data-br="p" role="radio" aria-checked="false">( )</button></div></div>
+  <div class="item toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4z"/></svg><label for="gridToggle">Cuadrícula de puntos</label><label class="switch"><input type="checkbox" id="gridToggle" checked><span class="slider"></span></label></div>
+</div>
+
+<!-- Menú contextual (operaciones, opciones de tarjeta) -->
+<div class="pop" id="ctxPop" aria-label="Opciones"></div>
+
+<!-- Panel de pasos -->
+<aside class="sheet" id="stepsSheet" aria-label="Paso a paso">
+  <header class="sheet-h">
+    <div><small>Paso a paso</small><b id="stepsTitle"></b></div>
+    <button class="ib" id="stepsClose" type="button" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </header>
+  <div class="smethods" id="stepsMethods" hidden></div>
+  <ol class="steps" id="stepsList"></ol>
+</aside>
+
+<!-- Modales -->
+<div class="modal-bg" id="helpModal" aria-hidden="true">
+  <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <h2 id="helpTitle">Cómo usar Mi Matriz</h2>
+    <div class="help">
+      <section>
+        <h3>En el lienzo</h3>
+        <ul>
+          <li><b>Doble clic</b> en un espacio vacío crea una matriz. Escribe enteros, decimales o fracciones como <code>3/4</code>.</li>
+          <li><b>Arrastra el punto azul</b> del borde de una matriz: suéltalo en el vacío para elegir una operación, o sobre otra matriz para sumar, multiplicar o resolver.</li>
+          <li>Los resultados quedan <b>conectados</b>: si cambias un número, todo se recalcula al instante.</li>
+          <li>Mueve el lienzo arrastrando el fondo; acerca con <kbd>Ctrl</kbd> + rueda o pellizcando.</li>
+          <li>Pega una tabla desde Excel o Sheets en una celda y la matriz toma su tamaño.</li>
+          <li><b>Métodos:</b> en determinantes, inversas y sistemas toca <b>Método</b> para elegir Gauss, cofactores, Sarrus, Montante, adjunta o Cramer. El paso a paso cambia según el método.</li>
+          <li><b>Gráficas:</b> elige <b>Graficar</b> en una matriz. Una 2×2 o 3×3 se ve como transformación (con animación), una de 3 columnas como sistema de rectas y cualquiera como mapa de calor.</li>
+          <li><b>Compartir:</b> en el menú, «Compartir este lienzo» crea un enlace que abre tus matrices en otro dispositivo.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Escribir operaciones</h3>
+        <table class="syntax">
+          <tr><td><code>A + B</code>, <code>A − B</code></td><td>Suma y resta</td></tr>
+          <tr><td><code>A*B</code>, <code>2A</code></td><td>Producto y por un número</td></tr>
+          <tr><td><code>A^3</code>, <code>A^-1</code></td><td>Potencia e inversa</td></tr>
+          <tr><td><code>A^T</code> o <code>A'</code></td><td>Transpuesta</td></tr>
+          <tr><td><code>det(A)</code>, <code>inv(A)</code></td><td>Determinante e inversa</td></tr>
+          <tr><td><code>rref(A)</code>, <code>rank(A)</code></td><td>Gauss-Jordan y rango</td></tr>
+          <tr><td><code>trace(A)</code></td><td>Traza</td></tr>
+          <tr><td><code>solve(A, b)</code> o <code>A\b</code></td><td>Resuelve A·x = b</td></tr>
+          <tr><td><code>eig(A)</code></td><td>Valores propios</td></tr>
+          <tr><td><code>graficar(A)</code>, <code>graficar(A, b)</code></td><td>Gráfica de la matriz o del sistema</td></tr>
+          <tr><td><code>I(3)</code>, <code>[1,2;3,4]</code></td><td>Identidad y matriz escrita</td></tr>
+        </table>
+        <p class="note">También sirven en español: <code>inversa</code>, <code>traza</code>, <code>rango</code>, <code>transpuesta</code>, <code>resolver</code>.</p>
+      </section>
+      <section>
+        <h3>Atajos</h3>
+        <table class="syntax keys">
+          <tr><td><kbd>N</kbd></td><td>Nueva matriz</td><td><kbd>/</kbd></td><td>Escribir operación</td></tr>
+          <tr><td><kbd>Supr</kbd></td><td>Borrar la seleccionada</td><td><kbd>Ctrl</kbd> <kbd>D</kbd></td><td>Duplicar</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>Z</kbd></td><td>Deshacer</td><td><kbd>1</kbd></td><td>Ver todo</td></tr>
+          <tr><td><kbd>Enter</kbd> / flechas</td><td>Moverse entre celdas</td><td><kbd>Esc</kbd></td><td>Quitar selección</td></tr>
+        </table>
+      </section>
+    </div>
+    <div class="modal-actions"><button class="btn primary" type="button" data-close>Entendido</button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="aboutModal" aria-hidden="true">
+  <div class="modal about" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+    <img src="logo.svg?v=1.1.0" alt="" width="72" height="72">
+    <h2 id="aboutTitle">Mi Matriz</h2>
+    <p class="ver">Versión 1.1.0<br>Calculadora de matrices en un lienzo, con fracciones exactas y paso a paso</p>
+    <p>Hecho por <strong>José Luciano Mejía Arias</strong></p>
+    <div class="socials">
+      <a class="ig" href="https://instagram.com/lucianomejia17" target="_blank" rel="noopener"><span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="3.8"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none"/></svg></span>Instagram</a>
+      <a class="gh" href="https://github.com/LucianoMejia" target="_blank" rel="noopener"><span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.5 0-.24-.01-1.05-.01-1.9-2.78.62-3.37-1.22-3.37-1.22-.46-1.2-1.11-1.53-1.11-1.53-.9-.63.07-.62.07-.62 1 .07 1.53 1.05 1.53 1.05.9 1.56 2.36 1.11 2.93.85.09-.67.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.31.1-2.72 0 0 .84-.28 2.75 1.05a9.3 9.3 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.46.1 2.72.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.79-4.57 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .28.18.6.69.5A10.26 10.26 0 0 0 22 12.25C22 6.58 17.52 2 12 2z"/></svg></span>GitHub</a>
+      <a class="li" href="https://www.linkedin.com/in/jos%C3%A9-luciano-mej%C3%ADa-arias-a35806383/" target="_blank" rel="noopener"><span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.94 8.5H3.56V20.5H6.94V8.5Z"/><path d="M5.25 3.5A1.94 1.94 0 1 0 5.25 7.38 1.94 1.94 0 0 0 5.25 3.5Z"/><path d="M20.5 20.5H17.13v-6.3c0-1.5-.03-3.44-2.1-3.44-2.1 0-2.42 1.64-2.42 3.33v6.41H9.23V8.5h3.24v1.64h.05c.45-.85 1.55-1.75 3.2-1.75 3.42 0 4.06 2.25 4.06 5.18v6.93Z"/></svg></span>LinkedIn</a>
+    </div>
+    <p class="note">Las fórmulas se dibujan con <a href="https://www.mathjax.org/" target="_blank" rel="noopener">MathJax</a> (licencia Apache 2.0).</p>
+    <div class="modal-actions center"><button class="btn primary" type="button" data-close>Cerrar</button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="newsModal" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="newsTitle">
+    <h2 id="newsTitle">Novedades</h2>
+    <div class="news">
+      <h3>1.1.0 <small>29 nov 2026</small></h3>
+      <ul>
+        <li>Resultados y paso a paso escritos con fórmulas LaTeX.</li>
+        <li>Elige el método: Gauss, cofactores, Sarrus o Montante para el determinante; Gauss-Jordan o adjunta para la inversa; Gauss, Cramer o inversa para sistemas.</li>
+        <li>Gráficas conectadas: transformación 2D y 3D animada, sistema de rectas, vectores y mapa de calor.</li>
+        <li>Comparte Mi Matriz, tu lienzo como enlace o una gráfica como imagen.</li>
+        <li>Corchetes [ ] o paréntesis ( ), a tu gusto.</li>
+        <li>Créditos en Menú → Acerca de Mi Matriz.</li>
+      </ul>
+      <h3>1.0.0 <small>29 nov 2026</small></h3>
+      <ul>
+        <li>Lienzo infinito con matrices que se conectan entre sí.</li>
+        <li>Fracciones exactas, o decimales con un toque.</li>
+        <li>Determinante, inversa, Gauss-Jordan, rango, traza, potencias, sistemas y valores propios.</li>
+        <li>Paso a paso con cada operación entre filas.</li>
+        <li>Copia resultados como texto o LaTeX y pega tablas desde Excel.</li>
+      </ul>
+    </div>
+    <div class="modal-actions"><button class="btn primary" type="button" data-close>Listo</button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="confirmModal" aria-hidden="true">
+  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">¿Vaciar el lienzo?</h2>
+    <p class="modal-p">Se borran todas las matrices y resultados. Puedes recuperarlos con Deshacer.</p>
+    <div class="modal-actions"><button class="btn" type="button" data-close>Cancelar</button><button class="btn primary danger-fill" type="button" id="confirmOk">Vaciar</button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="sharedModal" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sharedTitle">
+    <h2 id="sharedTitle">Te compartieron un lienzo</h2>
+    <p class="modal-p">Trae <b id="sharedCount"></b>. Al abrirlo reemplaza lo que tienes ahora; puedes volver con Deshacer.</p>
+    <div class="modal-actions"><button class="btn" type="button" data-close>Ahora no</button><button class="btn primary" type="button" id="sharedOk">Abrir lienzo</button></div>
+  </div>
+</div>
+
+<div class="tipcard" id="tipcard" role="tooltip"><b></b><p></p></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="engine.js?v=1.1.0"></script>
+<script src="script.js?v=1.1.0"></script>
+</body>
+</html>

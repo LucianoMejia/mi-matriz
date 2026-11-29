@@ -9,19 +9,32 @@
 <meta property="og:site_name" content="Mi Matriz">
 <meta property="og:title" content="Mi Matriz — calculadora de matrices en un lienzo">
 <meta property="og:description" content="Arrastra, conecta y calcula: determinantes, inversas, Gauss-Jordan y sistemas con fracciones exactas y paso a paso.">
+<meta property="og:url" content="https://lucianomejia.github.io/mi-matriz/">
+<meta property="og:image" content="https://lucianomejia.github.io/mi-matriz/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Ícono de Mi Matriz con el texto: calculadora de matrices con fracciones exactas y paso a paso">
 <meta property="og:locale" content="es_CO">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mi Matriz — calculadora de matrices en un lienzo">
+<meta name="twitter:description" content="Determinantes, inversas, Gauss-Jordan, sistemas y gráficas, con fracciones exactas y paso a paso.">
+<meta name="twitter:image" content="https://lucianomejia.github.io/mi-matriz/og-image.jpg">
 <meta name="theme-color" content="#F5F5F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
 <meta name="apple-mobile-web-app-title" content="Mi Matriz">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="logo.svg?v=1.1.0" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-180.png?v=1.1.0">
+<link rel="icon" href="logo.svg?v=1.2.0" type="image/svg+xml">
+<link rel="alternate icon" href="favicon.ico?v=1.2.0">
+<link rel="apple-touch-icon" href="icon-180.png?v=1.2.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Inter solo se usa como respaldo cuando el sistema no tiene SF Pro (Windows/Android). -->
 <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=1.1.0">
+<link rel="stylesheet" href="styles.css?v=1.2.0">
 </head>
 <body>
 
@@ -40,7 +53,7 @@
 
 <!-- Marca -->
 <div class="bar brand" role="banner">
-  <img src="logo.svg?v=1.1.0" alt="" class="brand-logo"><span class="brand-name">Mi Matriz</span>
+  <img src="logo.svg?v=1.2.0" alt="" class="brand-logo"><span class="brand-name">Mi Matriz</span>
 </div>
 
 <!-- Barra superior derecha -->
@@ -53,6 +66,7 @@
     <button type="button" data-fmt="dec" role="radio" aria-checked="false">Decimal</button>
   </div>
   <span class="sep" aria-hidden="true"></span>
+  <button class="ib" id="installBtn" type="button" aria-label="Instalar Mi Matriz" data-tip="Instalar como app|Funciona sin internet" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
   <button class="ib" id="shareAppBtn" type="button" aria-label="Compartir Mi Matriz" data-tip="Compartir Mi Matriz|Envía el enlace de la app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a1 1 0 0 0-1-1h-1"/></svg></button>
   <button class="ib" id="menuBtn" type="button" aria-label="Menú" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div>
@@ -87,7 +101,7 @@
   <button class="item" id="mNews" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.5l-1.8-5L5 9.7l5.2-1.8z"/></svg><span>Novedades</span></button>
   <button class="item" id="mShareApp" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a1 1 0 0 0-1-1h-1"/></svg><span>Compartir Mi Matriz</span></button>
   <button class="item" id="mShareCanvas" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Compartir este lienzo<small>Un enlace que abre tus matrices</small></span></button>
-  <button class="item" id="mInstall" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M12 8v6M9.5 11.5 12 14l2.5-2.5"/></svg><span>Instalar como app</span></button>
+  <button class="item" id="mInstall" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M12 8v6M9.5 11.5 12 14l2.5-2.5"/></svg><span>Instalar como app<small>Funciona sin internet</small></span></button>
   <hr>
   <h4>Lienzo</h4>
   <button class="item" id="mDemo" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/><path d="M11 7.5h2.5a2 2 0 0 1 2 2V13"/></svg><span>Cargar ejemplo</span></button>
@@ -127,7 +141,7 @@
           <li>Mueve el lienzo arrastrando el fondo; acerca con <kbd>Ctrl</kbd> + rueda o pellizcando.</li>
           <li>Pega una tabla desde Excel o Sheets en una celda y la matriz toma su tamaño.</li>
           <li><b>Métodos:</b> en determinantes, inversas y sistemas toca <b>Método</b> para elegir Gauss, cofactores, Sarrus, Montante, adjunta o Cramer. El paso a paso cambia según el método.</li>
-          <li><b>Gráficas:</b> elige <b>Graficar</b> en una matriz. Una 2×2 o 3×3 se ve como transformación (con animación), una de 3 columnas como sistema de rectas y cualquiera como mapa de calor.</li>
+          <li><b>Gráficas:</b> elige <b>Graficar</b> en una matriz. Una 2×2 o 3×3 se ve como transformación (con animación), una de 3 columnas como sistema de rectas y cualquiera como mapa de calor. Acércalas con la rueda o pellizcando, arrástralas para moverlas y toca un punto para ver sus coordenadas.</li>
           <li><b>Compartir:</b> en el menú, «Compartir este lienzo» crea un enlace que abre tus matrices en otro dispositivo.</li>
         </ul>
       </section>
@@ -164,9 +178,9 @@
 
 <div class="modal-bg" id="aboutModal" aria-hidden="true">
   <div class="modal about" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
-    <img src="logo.svg?v=1.1.0" alt="" width="72" height="72">
+    <img src="logo.svg?v=1.2.0" alt="" width="72" height="72">
     <h2 id="aboutTitle">Mi Matriz</h2>
-    <p class="ver">Versión 1.1.0<br>Calculadora de matrices en un lienzo, con fracciones exactas y paso a paso</p>
+    <p class="ver">Versión 1.2.0<br>Calculadora de matrices en un lienzo, con fracciones exactas y paso a paso</p>
     <p>Hecho por <strong>José Luciano Mejía Arias</strong></p>
     <div class="socials">
       <a class="ig" href="https://instagram.com/lucianomejia17" target="_blank" rel="noopener"><span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="3.8"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none"/></svg></span>Instagram</a>
@@ -182,6 +196,15 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="newsTitle">
     <h2 id="newsTitle">Novedades</h2>
     <div class="news">
+      <h3>1.2.0 <small>29 nov 2026</small></h3>
+      <ul>
+        <li>Acerca o aleja cada gráfica con la rueda, pellizcando o con − y +; arrástrala para moverla y haz doble clic para volver.</li>
+        <li>Puntos de interés en los sistemas: la solución con coordenadas exactas, los cruces entre rectas, las rectas paralelas y los cortes con los ejes.</li>
+        <li>Toca o pasa el mouse sobre un punto para ver sus coordenadas, y usa «Ir al punto» para centrarte en la solución.</li>
+        <li>Instálala en tu celular, tablet o computador desde el botón Instalar o el menú.</li>
+        <li>Al compartir el enlace aparece la tarjeta con la imagen de Mi Matriz.</li>
+        <li>Funciona también en iPhone y iPad con iOS antiguo.</li>
+      </ul>
       <h3>1.1.0 <small>29 nov 2026</small></h3>
       <ul>
         <li>Resultados y paso a paso escritos con fórmulas LaTeX.</li>
@@ -223,7 +246,7 @@
 <div class="tipcard" id="tipcard" role="tooltip"><b></b><p></p></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="engine.js?v=1.1.0"></script>
-<script src="script.js?v=1.1.0"></script>
+<script src="engine.js?v=1.2.0"></script>
+<script src="script.js?v=1.2.0"></script>
 </body>
 </html>

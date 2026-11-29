@@ -1,8 +1,8 @@
 /* Mi Matriz — service worker: funciona sin internet y se actualiza solo. */
-const VERSION = 'mi-matriz-v1.1.0';
+const VERSION = 'mi-matriz-v1.2.0';
 const SHELL = [
-  './', './index.html', './styles.css?v=1.1.0', './engine.js?v=1.1.0', './script.js?v=1.1.0',
-  './vendor/mathjax/tex-svg-full.js?v=3', './logo.svg?v=1.1.0', './icon-180.png?v=1.1.0', './icon-192.png', './icon-512.png', './manifest.webmanifest'
+  './', './index.html', './styles.css?v=1.2.0', './engine.js?v=1.2.0', './script.js?v=1.2.0',
+  './vendor/mathjax/tex-svg-full.js?v=3', './logo.svg?v=1.2.0', './favicon.ico?v=1.2.0', './icon-180.png?v=1.2.0', './icon-192.png', './icon-512.png', './manifest.webmanifest'
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

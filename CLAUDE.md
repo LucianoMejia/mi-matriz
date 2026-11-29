@@ -14,6 +14,8 @@ Reglas rápidas:
 - El cálculo vive en `engine.js` (sin DOM, se prueba con Node). La interfaz en `script.js`.
 - Versión en los `?v=` de `index.html` y en `sw.js`; las novedades en el modal `#newsModal`.
 
+Sitio publicado: https://lucianomejia.github.io/mi-matriz/ (repo `LucianoMejia/mi-matriz`; la carpeta local se llama `mi-matrix-calculator`).
+
 Flujo de cambios (Mi Group):
 - Tras cada cambio de interfaz, republicar la vista previa privada en el mismo artifact: https://claude.ai/artifact/BMfnWB4zmB4dYM4afSsqao (slug `53de29f0-0151-4d40-917a-a6bb323ce648`).
 - Al terminar, ofrecer: commit · commit y publicar (push a main) · publicar pieza en redes (skill `publicar-proyecto`).

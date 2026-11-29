@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const { MM } = window;
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const STORE = 'mi-matriz-v1';
   const PREFS = 'mi-matriz-prefs';
   const MAX = 12;
@@ -492,21 +492,74 @@
     n._plot = v; n._mode = mode;
     if (!d.plot) {
       d.out.textContent = '';
-      const wrap = el('div', 'plot'), seg = el('div', 'seg pseg'), cv = el('canvas', 'pcv'), legend = el('div', 'plegend');
+      const wrap = el('div', 'plot'), seg = el('div', 'seg pseg'), cvw = el('div', 'pcvw'), cv = el('canvas', 'pcv'), legend = el('div', 'plegend');
       cv.setAttribute('role', 'img');
-      wrap.append(seg, cv, legend);
+      const zb = el('div', 'pzoom');
+      const zbtn = (act, ic, label) => { const b2 = el('button', 'pzb'); b2.type = 'button'; b2.dataset.act = act; b2.setAttribute('aria-label', label); b2.append(icon(ic)); return b2; };
+      zb.append(zbtn('pzout', 'minus', 'Alejar la gráfica'), zbtn('pzin', 'plus', 'Acercar la gráfica'), zbtn('pzreset', 'reset', 'Vista inicial'));
+      cvw.append(cv, zb);
+      wrap.append(seg, cvw, legend);
       d.out.append(wrap);
-      d.plot = { wrap, seg, cv, legend, key: '' };
+      d.plot = { wrap, seg, cv, legend, zb, key: '' };
       const id = n.id;
+      const pts = new Map(); let g = null;
+      const dist = () => { const [p1, p2] = [...pts.values()]; return { d: Math.hypot(p1.x - p2.x, p1.y - p2.y) || 1, x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }; };
       cv.addEventListener('pointerdown', (e) => {
-        const nn = byId(id); if (!nn || nn._mode !== 't3') return;
-        e.stopPropagation(); e.preventDefault();
+        const nn = byId(id); if (!nn || nn._mode === 'heat') return;
+        e.stopPropagation(); e.preventDefault(); hideTip();
         try { cv.setPointerCapture(e.pointerId); } catch (er) { /* nada */ }
-        const sx = e.clientX, sy = e.clientY, y0 = nn._yaw ?? -0.65, p0 = nn._pitch ?? 0.42;
-        const mv = (ev) => { nn._yaw = y0 + (ev.clientX - sx) * 0.012; nn._pitch = clamp(p0 + (ev.clientY - sy) * 0.01, -1.4, 1.4); drawPlot(nn); };
-        const up = () => { cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up); };
-        cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const pz = plotView(nn);
+        if (pts.size === 2) { const m = dist(); g = { type: 'pinch', d0: m.d, z0: pz.z }; return; }
+        if (pts.size > 2) return;
+        g = nn._mode === 't3'
+          ? { type: 'rot', sx: e.clientX, sy: e.clientY, y0: nn._yaw ?? -0.65, p0: nn._pitch ?? 0.42 }
+          : { type: 'pan', sx: e.clientX, sy: e.clientY, px0: pz.px, py0: pz.py };
+        cv.classList.add('grabbing');
       });
+      const poiAt = (nn, e) => {
+        if (!nn._pois || !nn._pois.length) return null;
+        const r = cv.getBoundingClientRect(), k = 340 / r.width;
+        const mx = (e.clientX - r.left) * k, my = (e.clientY - r.top) * k;
+        let best = null, bd = (e.pointerType === 'touch' ? 22 : 12) * Math.max(1, k);
+        nn._pois.forEach((p) => { const dd = Math.hypot(p.x - mx, p.y - my) - (p.main ? 3 : 0); if (dd < bd) { bd = dd; best = p; } });
+        return best;
+      };
+      cv.addEventListener('pointermove', (e) => {
+        if (!pts.size && e.pointerType === 'mouse') {
+          const nn = byId(id); const p = nn && poiAt(nn, e);
+          if (p) { showTipAt(e.clientX, e.clientY, p.title, p.desc); cv.style.cursor = 'pointer'; } else { hideTip(); cv.style.cursor = ''; }
+          return;
+        }
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const nn = byId(id); if (!nn || !g) return;
+        if (g.type === 'pinch') { if (pts.size < 2) return; const m = dist(); plotZoomAt(nn, m.x, m.y, g.z0 * m.d / g.d0); return; }
+        if (g.type === 'rot') { nn._yaw = g.y0 + (e.clientX - g.sx) * 0.012; nn._pitch = clamp(g.p0 + (e.clientY - g.sy) * 0.01, -1.4, 1.4); drawPlot(nn); return; }
+        const v = nn._pv; if (!v) return;
+        const r = cv.getBoundingClientRect(), k = v.W / r.width;
+        const pz = plotView(nn);
+        if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < 4) return;
+        g.moved = true; hideTip();
+        pz.px = g.px0 - (e.clientX - g.sx) * k / v.s; pz.py = g.py0 + (e.clientY - g.sy) * k / v.s;
+        drawPlot(nn);
+      });
+      const end = (e) => {
+        if (g && g.type === 'pan' && !g.moved && e.type === 'pointerup') {
+          const nn = byId(id), p = nn && poiAt(nn, e);
+          if (p) { showTipAt(e.clientX, e.clientY, p.title, p.desc); clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, 2600); }
+        }
+        pts.delete(e.pointerId); if (pts.size === 0 || (g && g.type === 'pinch')) { g = null; cv.classList.remove('grabbing'); }
+      };
+      cv.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hideTip(); });
+      cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+      cv.addEventListener('wheel', (e) => {
+        const nn = byId(id); if (!nn || nn._mode === 'heat') return;
+        e.preventDefault(); e.stopPropagation();
+        const k = e.deltaMode === 1 ? 0.05 : 0.0022;
+        plotZoomAt(nn, e.clientX, e.clientY, plotView(nn).z * Math.exp(-e.deltaY * k * (e.ctrlKey && Math.abs(e.deltaY) < 50 ? 2.5 : 1)));
+      }, { passive: false });
+      cv.addEventListener('dblclick', (e) => { const nn = byId(id); if (!nn) return; e.stopPropagation(); resetPlotView(nn); });
     }
     const key = modes.map((m) => m[0]).join();
     if (d.plot.key !== key) {
@@ -516,10 +569,32 @@
     d.plot.seg.hidden = modes.length < 2;
     d.plot.seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
     d.bAnim.hidden = !(mode === 't2' || mode === 't3');
-    d.bReset.hidden = mode !== 't3';
+    d.bReset.hidden = true;
+    d.plot.zb.hidden = mode === 'heat';
     d.plot.cv.classList.toggle('rot', mode === 't3');
-    d.plot.cv.dataset.tip = mode === 't3' ? 'Arrastra para girar' : '';
+    d.plot.cv.classList.toggle('pan', mode !== 't3' && mode !== 'heat');
+    d.plot.cv.dataset.tip = mode === 'heat' ? '' : mode === 't3' ? 'Arrastra para girar|Rueda o pellizco para acercar · doble clic para volver' : 'Acercar y mover|Rueda o pellizco para acercar · arrastra para mover · doble clic para volver';
     drawPlot(n);
+  }
+  // Vista de cada gráfica: zoom y desplazamiento (en unidades de la gráfica). No se guarda.
+  function plotView(n) { if (!n._pz) n._pz = { z: 1, px: 0, py: 0 }; return n._pz; }
+  function resetPlotView(n) { n._pz = { z: 1, px: 0, py: 0 }; n._yaw = undefined; n._pitch = undefined; drawPlot(n); }
+  function plotZoomAt(n, clientX, clientY, z) {
+    const pz = plotView(n), d = dom.get(n.id); if (!d || !d.plot) return;
+    z = clamp(z, 0.2, 40);
+    const v = n._pv;
+    if (!v) { pz.z = z; drawPlot(n); return; }
+    const r = d.plot.cv.getBoundingClientRect();
+    const mx = (clientX - r.left) * v.W / r.width, my = (clientY - r.top) * v.H / r.height;
+    const wx = v.cx + (mx - v.W / 2) / v.s, wy = v.cy - (my - v.H / 2) / v.s;
+    const s2 = v.baseS * z;
+    pz.z = z; pz.px = wx - (mx - v.W / 2) / s2 - v.baseCx; pz.py = wy + (my - v.H / 2) / s2 - v.baseCy;
+    drawPlot(n);
+  }
+  function plotZoomBy(n, f) {
+    const d = dom.get(n.id); if (!d || !d.plot) return;
+    const r = d.plot.cv.getBoundingClientRect();
+    plotZoomAt(n, r.left + r.width / 2, r.top + r.height / 2, plotView(n).z * f);
   }
   function prepCanvas(cv, W, H) {
     const r = Math.min(3, (devicePixelRatio || 1) * 1.5);
@@ -575,20 +650,34 @@
     };
     const note = (txt) => lg.append(el('p', 'pnote', txt));
     const W = 340, H = 280;
+    n._pv = null; n._pois = [];
+    const view = (baseCx, baseCy, baseS) => { const pz = plotView(n); const vv = { baseCx, baseCy, baseS, W, H, cx: baseCx + pz.px, cy: baseCy + pz.py, s: baseS * pz.z }; n._pv = vv; return vv; };
     if (mode === 't2') {
       const ctx = prepCanvas(cv, W, H);
       const [[a, b], [c, dd]] = num;
       const m = [[1 + (a - 1) * t, b * t], [c * t, 1 + (dd - 1) * t]];
       const c1 = [m[0][0], m[1][0]], c2 = [m[0][1], m[1][1]];
       const ext = Math.max(1, ...[a, b, c, dd, a + b, c + dd].map(Math.abs));
-      const R = Math.max(2.2, ext * 1.3), s = Math.min(W, H) / (2 * R);
-      const X = (x) => W / 2 + x * s, Y = (y) => H / 2 - y * s;
-      grid2D(ctx, W, H, X, Y, s, 0, 0, C, false);
+      const R = Math.max(2.2, ext * 1.3), V = view(0, 0, Math.min(W, H) / (2 * R)), s = V.s;
+      const VR = Math.max(W, H) / s;
+      const X = (x) => W / 2 + (x - V.cx) * s, Y = (y) => H / 2 - (y - V.cy) * s;
+      grid2D(ctx, W, H, X, Y, s, V.cx, V.cy, C, V.s / V.baseS > 1.6);
       // cuadrícula transformada
       ctx.strokeStyle = C.series[0] + '55'; ctx.lineWidth = 1;
-      const N = Math.min(30, Math.ceil(R * 2.5));
-      const line = (p, dir) => { const L = Math.hypot(dir[0], dir[1]); if (L < 1e-9) return; const k = (R * 4) / L; ctx.beginPath(); ctx.moveTo(X(p[0] - dir[0] * k), Y(p[1] - dir[1] * k)); ctx.lineTo(X(p[0] + dir[0] * k), Y(p[1] + dir[1] * k)); ctx.stroke(); };
-      for (let k = -N; k <= N; k++) { line([k * c1[0], k * c1[1]], c2); line([k * c2[0], k * c2[1]], c1); }
+      const line = (p, dir) => {
+        const L2 = dir[0] * dir[0] + dir[1] * dir[1]; if (L2 < 1e-18) return;
+        const t0 = ((V.cx - p[0]) * dir[0] + (V.cy - p[1]) * dir[1]) / L2, k = VR / Math.sqrt(L2);
+        ctx.beginPath(); ctx.moveTo(X(p[0] + dir[0] * (t0 - k)), Y(p[1] + dir[1] * (t0 - k))); ctx.lineTo(X(p[0] + dir[0] * (t0 + k)), Y(p[1] + dir[1] * (t0 + k))); ctx.stroke();
+      };
+      // Solo las líneas de la red que caen en la parte visible
+      const lattice = (u, w) => {
+        const cr = u[0] * w[1] - u[1] * w[0]; if (Math.abs(cr) < 1e-12) { line([0, 0], w); return; }
+        const kc = (V.cx * w[1] - V.cy * w[0]) / cr, span = VR * Math.hypot(w[0], w[1]) / Math.abs(cr);
+        const k0 = Math.ceil(kc - span), k1 = Math.floor(kc + span);
+        if (k1 - k0 > 160) return;
+        for (let k = k0; k <= k1; k++) line([k * u[0], k * u[1]], w);
+      };
+      lattice(c1, c2); lattice(c2, c1);
       // cuadrado unidad transformado
       ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(c1[0]), Y(c1[1])); ctx.lineTo(X(c1[0] + c2[0]), Y(c1[1] + c2[1])); ctx.lineTo(X(c2[0]), Y(c2[1])); ctx.closePath();
       ctx.fillStyle = C.series[0] + '26'; ctx.fill(); ctx.strokeStyle = C.series[0] + 'AA'; ctx.lineWidth = 1.5; ctx.stroke();
@@ -602,7 +691,7 @@
             let dir = Math.abs(b) > 1e-12 ? [b, l - a] : Math.abs(c) > 1e-12 ? [l - dd, c] : (Math.abs(l - a) < 1e-12 ? [1, 0] : [0, 1]);
             const L = Math.hypot(dir[0], dir[1]); dir = [dir[0] / L, dir[1] / L];
             line([0, 0], dir);
-            const k = R * 0.82, px = X(dir[0] * k), py = Y(dir[1] * k);
+            const k = Math.min(R * 0.82, VR * 0.4), px = X(dir[0] * k), py = Y(dir[1] * k);
             ctx.setLineDash([]); label(ctx, `λ = ${fmtN(l)}`, clamp(px, 34, W - 34), clamp(py - 10, 10, H - 10), C, { weight: 500, size: 11, color: C.soft }); ctx.setLineDash([5, 5]);
           });
           ctx.setLineDash([]);
@@ -613,6 +702,7 @@
       const off = (v2) => { const L = Math.hypot(v2[0], v2[1]) || 1; return [v2[0] / L * 14, v2[1] / L * 14]; };
       const o1 = off(c1), o2 = off(c2);
       label(ctx, 'î', X(c1[0]) + o1[0], Y(c1[1]) - o1[1], C); label(ctx, 'ĵ', X(c2[0]) + o2[0], Y(c2[1]) - o2[1], C);
+      n._pois.push({ x: X(c1[0]), y: Y(c1[1]), title: 'î se transforma en', desc: `(${fmtN(c1[0])}, ${fmtN(c1[1])})` }, { x: X(c2[0]), y: Y(c2[1]), title: 'ĵ se transforma en', desc: `(${fmtN(c2[0])}, ${fmtN(c2[1])})` }, { x: X(c1[0] + c2[0]), y: Y(c1[1] + c2[1]), title: 'Esquina del cuadrado unidad', desc: `(${fmtN(c1[0] + c2[0])}, ${fmtN(c1[1] + c2[1])})` });
       const q = v.m, detQ = q[0][0].mul(q[1][1]).sub(q[0][1].mul(q[1][0]));
       item(C.series[0], `\\hat{\\imath} \\mapsto ${MM.matTex([[q[0][0]], [q[1][0]]], { fmt: prefs.fmt, br: prefs.br })}`);
       item(C.series[1], `\\hat{\\jmath} \\mapsto ${MM.matTex([[q[0][1]], [q[1][1]]], { fmt: prefs.fmt, br: prefs.br })}`);
@@ -629,7 +719,7 @@
       const addV = (...vs) => vs.reduce((s2, v2) => [s2[0] + v2[0], s2[1] + v2[1], s2[2] + v2[2]], [0, 0, 0]);
       const corners = []; for (let k = 0; k < 8; k++) corners.push(addV(...[0, 1, 2].filter((j) => k & (1 << j)).map((j) => cs[j])));
       const ext = Math.max(1.2, ...num.flat().map(Math.abs), ...corners.flat().map(Math.abs));
-      const extC = Math.max(1.2, ...num.flat().map(Math.abs)), s = Math.min(W, H) / (2 * Math.min(ext, extC * 1.6) * 1.05);
+      const extC = Math.max(1.2, ...num.flat().map(Math.abs)), s = Math.min(W, H) / (2 * Math.min(ext, extC * 1.6) * 1.05) * plotView(n).z;
       const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
       const P = (p) => { const x1 = p[0] * cy - p[1] * sy, y1 = p[0] * sy + p[1] * cy; return [W / 2 + x1 * s, H / 2 + 10 - (p[2] * cp + y1 * sp) * s]; };
       const seg = (p, q2, color, w = 1, dash) => { const a1 = P(p), b1 = P(q2); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(a1[0], a1[1]); ctx.lineTo(b1[0], b1[1]); ctx.stroke(); ctx.setLineDash([]); };
@@ -665,46 +755,91 @@
       let sol = null, status = '';
       try {
         const out = MM.solve(rowsQ.map((r) => [r[0], r[1]]), rowsQ.map((r) => [r[2]]), null);
-        if (out.type === 'matrix') { sol = out.m.map((r) => r[0]); status = `Solución única: x = ${MM.qPlain(sol[0], prefs.fmt)}, y = ${MM.qPlain(sol[1], prefs.fmt)}. Es el punto donde se cruzan las rectas.`.replace(/-/g, '−'); }
+        if (out.type === 'matrix') { sol = out.m.map((r) => r[0]); status = 'Solución única: es el punto donde se cruzan todas las rectas.'; }
         else status = 'Infinitas soluciones: las rectas coinciden.';
       } catch (e) { status = 'Sin solución: las rectas no pasan todas por un mismo punto.'; }
       const sn = sol ? sol.map((q) => q.toNumber()) : null;
       let cx = 0, cyy = 0, R = 6;
       if (sn) { const L = Math.hypot(sn[0], sn[1]); if (L < 9) R = Math.max(5, L * 1.45); else { cx = sn[0]; cyy = sn[1]; R = 6; } }
-      const s = Math.min(W, H) / (2 * R);
-      const X = (x) => W / 2 + (x - cx) * s, Y = (y) => H / 2 - (y - cyy) * s;
-      grid2D(ctx, W, H, X, Y, s, cx, cyy, C, true);
+      const V = view(cx, cyy, Math.min(W, H) / (2 * R)), s = V.s;
+      const X = (x) => W / 2 + (x - V.cx) * s, Y = (y) => H / 2 - (y - V.cy) * s;
+      grid2D(ctx, W, H, X, Y, s, V.cx, V.cy, C, true);
       const Rx = W / (2 * s);
       num.forEach((r, i) => {
         const [a, b, c] = r, color = i < 6 ? C.series[i] : C.soft;
         ctx.strokeStyle = color; ctx.lineWidth = 2.2; ctx.beginPath();
-        if (Math.abs(b) > 1e-12) { const x0 = cx - Rx * 1.2, x1 = cx + Rx * 1.2; ctx.moveTo(X(x0), Y((c - a * x0) / b)); ctx.lineTo(X(x1), Y((c - a * x1) / b)); }
+        if (Math.abs(b) > 1e-12) { const x0 = V.cx - Rx * 1.2, x1 = V.cx + Rx * 1.2; ctx.moveTo(X(x0), Y((c - a * x0) / b)); ctx.lineTo(X(x1), Y((c - a * x1) / b)); }
         else if (Math.abs(a) > 1e-12) { const x = c / a; ctx.moveTo(X(x), 0); ctx.lineTo(X(x), H); }
         ctx.stroke();
         const q = rowsQ[i];
         const term = (k, vname, first) => { if (k.isZero()) return ''; const neg = k.sign() < 0, ka = k.abs(); const co = ka.isOne() ? '' : MM.qTex(ka, prefs.fmt); return `${neg ? '-' : first ? '' : '+'} ${co}${vname}`; };
         let lhs = term(q[0], 'x', true); lhs += ' ' + term(q[1], 'y', !lhs); if (!lhs.trim()) lhs = '0';
-        item(color, `${lhs} = ${MM.qTex(q[2], prefs.fmt)}`);
+        item(color, `${lhs} = ${MM.qTex(q[2], prefs.fmt)}`).prepend(el('span', 'lnum', String(i + 1)));
       });
+      const P = (qx, qy) => `\\left(${MM.qTex(qx, prefs.fmt)},\\ ${MM.qTex(qy, prefs.fmt)}\\right)`;
+      const plainP = (qx, qy) => `(${MM.qPlain(qx, prefs.fmt)}, ${MM.qPlain(qy, prefs.fmt)})`.replace(/-/g, '−');
+      const pois = [];
+      const dot = (x, y, r, fill, ring) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = ring; ctx.stroke(); };
+      // Cortes con los ejes de cada recta
+      rowsQ.forEach((q, i) => {
+        const color = i < 6 ? C.series[i] : C.soft;
+        const add = (qx, qy, eje) => { const px = X(qx.toNumber()), py = Y(qy.toNumber()); pois.push({ x: px, y: py, title: `Recta ${i + 1}: corte con el eje ${eje}`, desc: plainP(qx, qy) }); if (px > -5 && px < W + 5 && py > -5 && py < H + 5) dot(px, py, 3.5, C.panel, color); };
+        const throughOrigin = q[2].isZero();
+        if (!q[0].isZero()) add(q[2].div(q[0]), MM.ZERO, throughOrigin ? 'x y el eje y (origen)' : 'x');
+        if (!q[1].isZero() && !(throughOrigin && !q[0].isZero())) add(MM.ZERO, q[2].div(q[1]), 'y');
+      });
+      // Cruces entre pares de rectas (cuando no hay una solución común)
+      const pairs = [];
+      if (!sn && rowsQ.length >= 2) {
+        for (let i = 0; i < rowsQ.length; i++) for (let j = i + 1; j < rowsQ.length; j++) {
+          const [a1, b1, c1] = rowsQ[i], [a2, b2, c2] = rowsQ[j];
+          const dd = a1.mul(b2).sub(a2.mul(b1));
+          if (dd.isZero()) {
+            const same = a1.mul(c2).sub(a2.mul(c1)).isZero() && b1.mul(c2).sub(b2.mul(c1)).isZero();
+            pairs.push({ i, j, txt: same ? 'son la misma recta' : 'son paralelas (no se cruzan)' });
+            continue;
+          }
+          const qx = c1.mul(b2).sub(c2.mul(b1)).div(dd), qy = a1.mul(c2).sub(a2.mul(c1)).div(dd);
+          const px = X(qx.toNumber()), py = Y(qy.toNumber());
+          pois.push({ x: px, y: py, title: `Cruce de las rectas ${i + 1} y ${j + 1}`, desc: plainP(qx, qy) });
+          dot(px, py, 4.5, C.soft, C.panel);
+          pairs.push({ i, j, tex: P(qx, qy) });
+        }
+      }
       if (sn) {
         const px = X(sn[0]), py = Y(sn[1]);
-        ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fillStyle = C.ink; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.panel; ctx.stroke();
-        label(ctx, `(${fmtN(sn[0])}, ${fmtN(sn[1])})`, clamp(px + 8, 8, W - 70), clamp(py - 14, 10, H - 10), C, { align: 'left', size: 12 });
-      }
-      note(status);
+        dot(px, py, 6, C.ink, C.panel);
+        label(ctx, `(${fmtN(sn[0])}, ${fmtN(sn[1])})`, clamp(px + 9, 8, W - 70), clamp(py - 15, 10, H - 10), C, { align: 'left', size: 12 });
+        pois.push({ x: px, y: py, title: 'Solución del sistema', desc: `x = ${MM.qPlain(sol[0], prefs.fmt)}, y = ${MM.qPlain(sol[1], prefs.fmt)}`.replace(/-/g, '−'), main: true });
+        n._solPt = sn;
+        const it = el('div', 'li sol');
+        it.append(el('span', 'sol-k', 'Solución'), texEl(`(x,\\ y) = ${P(sol[0], sol[1])}`));
+        const go = el('button', 'chip'); go.type = 'button'; go.dataset.act = 'psol'; go.append(el('span', null, 'Ir al punto'));
+        it.append(go);
+        lg.append(it);
+      } else n._solPt = null;
+      pairs.forEach((pr) => {
+        const it = el('div', 'li pair');
+        it.append(el('span', null, `Rectas ${pr.i + 1} y ${pr.j + 1}: `));
+        if (pr.tex) { it.append(el('span', null, 'se cruzan en ')); it.append(texEl(pr.tex)); } else it.append(el('span', null, pr.txt));
+        lg.append(it);
+      });
+      n._pois = pois;
+      note(status + ' Toca o pasa el mouse sobre un punto para ver sus coordenadas.');
       cv.setAttribute('aria-label', 'Rectas del sistema de ecuaciones');
     } else if (mode === 'vec') {
       const ctx = prepCanvas(cv, W, H);
       const cols = num[0].map((_, j) => [num[0][j], num[1][j]]);
-      const R = Math.max(2, ...cols.flat().map(Math.abs)) * 1.3, s = Math.min(W, H) / (2 * R);
-      const X = (x) => W / 2 + x * s, Y = (y) => H / 2 - y * s;
-      grid2D(ctx, W, H, X, Y, s, 0, 0, C, true);
+      const R = Math.max(2, ...cols.flat().map(Math.abs)) * 1.3, V = view(0, 0, Math.min(W, H) / (2 * R)), s = V.s;
+      const X = (x) => W / 2 + (x - V.cx) * s, Y = (y) => H / 2 - (y - V.cy) * s;
+      grid2D(ctx, W, H, X, Y, s, V.cx, V.cy, C, true);
       cols.forEach((p, j) => {
         const color = j < 6 ? C.series[j] : C.soft;
         arrow(ctx, X(0), Y(0), X(p[0]), Y(p[1]), color, 2.4);
         const L = Math.hypot(p[0], p[1]) || 1;
         label(ctx, `v${j + 1}`, X(p[0]) + p[0] / L * 14, Y(p[1]) - p[1] / L * 14, C, { size: 11 });
         item(color, `\\vec{v}_{${j + 1}} = ${MM.matTex([[v.m[0][j]], [v.m[1][j]]], { fmt: prefs.fmt, br: prefs.br })}`);
+        n._pois.push({ x: X(p[0]), y: Y(p[1]), title: `Vector v${j + 1}`, desc: `(${MM.qPlain(v.m[0][j], prefs.fmt)}, ${MM.qPlain(v.m[1][j], prefs.fmt)})`.replace(/-/g, '−') });
       });
       cv.setAttribute('aria-label', 'Columnas como vectores en el plano');
     } else {
@@ -1165,10 +1300,11 @@
   });
   function rename(n, v) {
     const old = n.name; n.name = v;
-    const re = new RegExp(`(?<![\\wÁÉÍÓÚáéíóúÑñ])${old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\wÁÉÍÓÚáéíóúÑñ(])`, 'g');
+    // Sin «lookbehind» (no existe en Safari antiguo): se captura el carácter anterior.
+    const re = new RegExp(`(^|[^\\wÁÉÍÓÚáéíóúÑñ]|(?:^|[^\\wÁÉÍÓÚáéíóúÑñ])\\d+(?:\\.\\d+)?)${old.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\wÁÉÍÓÚáéíóúÑñ(])`, 'g');
     state.nodes.forEach((x) => {
       if (x.kind !== 'e') return;
-      const ne = x.expr.replace(re, v);
+      const ne = x.expr.replace(re, (m, pre) => pre + v);
       if (ne !== x.expr) { x.expr = ne; const d = dom.get(x.id); d.fx.value = ne; sizeFx(d.fx); }
     });
     if (n.kind === 'm') dom.get(n.id).cells.querySelectorAll('.cell').forEach((c) => c.setAttribute('aria-label', `${v}, fila ${+c.dataset.r + 1}, columna ${+c.dataset.c + 1}`));
@@ -1233,7 +1369,11 @@
     const b = e.target.closest('button[data-act]'); if (!b) return;
     const n = byId(+b.closest('.node').dataset.id); if (!n) return;
     const act = b.dataset.act;
-    if (act === 'pmode') { n.plotMode = b.dataset.mode; record(); schedule(); return; }
+    if (act === 'pmode') { n.plotMode = b.dataset.mode; n._pz = null; record(); schedule(); return; }
+    if (act === 'pzin') { plotZoomBy(n, 1.4); return; }
+    if (act === 'pzout') { plotZoomBy(n, 1 / 1.4); return; }
+    if (act === 'pzreset') { resetPlotView(n); return; }
+    if (act === 'psol') { const v = n._pv, sp = n._solPt; if (v && sp) { const pz = plotView(n); pz.z = Math.max(pz.z, 2.5); pz.px = sp[0] - v.baseCx; pz.py = sp[1] - v.baseCy; drawPlot(n); } return; }
     if (act === 'more') { if (openPopEl === ctxPop && b.classList.contains('on')) closePops(); else nodeMenu(n, b); return; }
     if (act === 'rows+') resize(n, n.cells.length + 1, n.cells[0].length);
     if (act === 'rows-') resize(n, n.cells.length - 1, n.cells[0].length);
@@ -1447,7 +1587,7 @@
   });
 
   /* ───────── Compartir ───────── */
-  const APP_URL = 'https://lucianomejia.github.io/mi-matrix-calculator/';
+  const APP_URL = 'https://lucianomejia.github.io/mi-matriz/';
   const baseUrl = () => (/github\.io$/.test(location.hostname) ? location.href.split('#')[0].split('?')[0] : APP_URL);
   async function copyLink(url, okMsg) {
     try { await navigator.clipboard.writeText(url); toast(okMsg); }
@@ -1525,10 +1665,19 @@
   /* ───────── Ayudas: tooltip y aviso ───────── */
   const tip = $('#tipcard'); let tipTimer = 0;
   function hideTip() { clearTimeout(tipTimer); tip.classList.remove('show'); }
+  function showTipAt(x, y, title, desc) {
+    clearTimeout(tipTimer);
+    tip.querySelector('b').textContent = title; tip.querySelector('p').textContent = desc || '';
+    tip.style.left = '0px'; tip.style.top = '0px';
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = clamp(x - w / 2, 8, innerWidth - w - 8) + 'px';
+    tip.style.top = (y - h - 14 > 8 ? y - h - 14 : y + 18) + 'px';
+    tip.classList.add('show');
+  }
   if (matchMedia('(hover:hover) and (pointer:fine)').matches) {
     document.addEventListener('pointerover', (e) => {
       const t = e.target.closest('[data-tip]');
-      if (!t) return;
+      if (!t || t.classList.contains('pcv')) return;
       clearTimeout(tipTimer);
       tipTimer = setTimeout(() => {
         if (t.classList.contains('on')) return;
@@ -1621,10 +1770,34 @@
   updUndo();
   maybeOpenShared();
 
-  // Instalar como app
-  let deferredPrompt = null;
-  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; $('#mInstall').hidden = false; });
-  $('#mInstall').addEventListener('click', async () => { closePops(); if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; $('#mInstall').hidden = true; });
+  // Instalar como app (igual que Mi QR)
+  let installEvt = null;
+  const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  function refreshInstallUI() {
+    const show = !isStandalone();
+    $('#installBtn').hidden = !(show && installEvt);
+    $('#mInstall').hidden = !show;
+  }
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; refreshInstallUI(); });
+  addEventListener('appinstalled', () => { installEvt = null; refreshInstallUI(); toast('Mi Matriz quedó instalada'); });
+  async function installApp() {
+    if (installEvt) {
+      installEvt.prompt();
+      try { await installEvt.userChoice; } catch (e) { /* nada */ }
+      installEvt = null; refreshInstallUI();
+      return;
+    }
+    if (!/^https?:$/.test(location.protocol) || !/github\.io$|localhost/.test(location.hostname)) { toast('Para instalarla abre la versión web: lucianomejia.github.io/mi-matriz'); return; }
+    const ua = navigator.userAgent;
+    const iOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (iOS) toast('En iPhone/iPad: botón Compartir → «Agregar a inicio»');
+    else if (/Firefox/.test(ua)) toast('Firefox no instala apps web: abre esta página en Chrome o Edge');
+    else if (/Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua)) toast('En Safari para Mac: menú Archivo → «Agregar al Dock»');
+    else toast('Usa el ícono de instalar en la barra de direcciones (⊕) o menú ⋮ → Instalar Mi Matriz');
+  }
+  $('#mInstall').addEventListener('click', () => { closePops(); installApp(); });
+  $('#installBtn').addEventListener('click', (e) => { e.currentTarget.blur(); installApp(); });
+  refreshInstallUI();
   if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window.self) {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
